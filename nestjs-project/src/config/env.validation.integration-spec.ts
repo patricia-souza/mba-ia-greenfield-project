@@ -6,6 +6,10 @@ const requiredEnv = {
   DB_NAME: 'db',
   JWT_SECRET: 'secret',
   JWT_REFRESH_SECRET: 'refresh-secret',
+  MINIO_ENDPOINT: 'http://minio:9000',
+  MINIO_BUCKET: 'streamtube',
+  MINIO_ACCESS_KEY: 'access-key',
+  MINIO_SECRET_KEY: 'secret-key',
 };
 
 const validate = (env: Record<string, string>) =>

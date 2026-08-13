@@ -88,4 +88,43 @@ describe('JwtAuthGuard', () => {
     });
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
   });
+
+  describe('@OptionalAuth()', () => {
+    beforeEach(() => {
+      // First getAllAndOverride call checks IS_PUBLIC_KEY (false),
+      // second checks IS_OPTIONAL_AUTH_KEY (true).
+      mockReflector.getAllAndOverride
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true);
+    });
+
+    it('allows the request through with no Authorization header and does not set request.user', async () => {
+      const request: Record<string, unknown> = { headers: {} };
+      const ctx = makeContext(request);
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+      expect(request.user).toBeUndefined();
+    });
+
+    it('allows the request through with an invalid token and does not set request.user', async () => {
+      const request: Record<string, unknown> = {
+        headers: { authorization: 'Bearer not-a-valid-jwt' },
+      };
+      const ctx = makeContext(request);
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+      expect(request.user).toBeUndefined();
+    });
+
+    it('attaches request.user when a valid token is provided', async () => {
+      const token = jwtService.sign({ sub: 'user-1', email: 'a@example.com' });
+      const request: Record<string, unknown> = {
+        headers: { authorization: `Bearer ${token}` },
+      };
+      const ctx = makeContext(request);
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+      expect((request.user as Record<string, unknown>)?.sub).toBe('user-1');
+    });
+  });
 });
