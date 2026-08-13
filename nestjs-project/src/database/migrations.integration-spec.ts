@@ -17,7 +17,10 @@ const MANAGED_TABLES = [
   'videos',
 ];
 
-const MANAGED_ENUM_TYPES = ['verification_tokens_type_enum', 'videos_status_enum'];
+const MANAGED_ENUM_TYPES = [
+  'verification_tokens_type_enum',
+  'videos_status_enum',
+];
 
 describe('Database migrations (integration)', () => {
   let dataSource: DataSource;

@@ -93,8 +93,9 @@ export class VideoProcessor extends WorkerHost {
 
   private ffprobe(filePath: string): Promise<ffmpeg.FfprobeData> {
     return new Promise((resolve, reject) => {
-      ffmpeg.ffprobe(filePath, (err, data) => {
-        if (err) reject(err);
+      ffmpeg.ffprobe(filePath, (err: unknown, data) => {
+        if (err)
+          reject(err instanceof Error ? err : new Error('ffprobe failed'));
         else resolve(data);
       });
     });

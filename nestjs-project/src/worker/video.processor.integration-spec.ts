@@ -94,7 +94,10 @@ describe('VideoProcessor (integration)', () => {
     const channelRepository = dataSource.getRepository(Channel);
     const suffix = randomUUID();
     const user = await userRepository.save(
-      userRepository.create({ email: `owner-${suffix}@example.com`, password: 'hashed' }),
+      userRepository.create({
+        email: `owner-${suffix}@example.com`,
+        password: 'hashed',
+      }),
     );
     const channel = await channelRepository.save(
       channelRepository.create({

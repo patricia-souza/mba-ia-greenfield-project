@@ -154,8 +154,54 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 - **TypeScript:** `nodenext` module resolution, `ES2023` target, `strictNullChecks` on, `noImplicitAny` off
 - **Decorators:** `emitDecoratorMetadata` + `experimentalDecorators` enabled — required for NestJS DI
 - **Prettier:** single quotes, trailing commas everywhere
-- **ESLint:** `no-explicit-any` allowed; `no-floating-promises` and `no-unsafe-argument` are warnings
+- **ESLint:** `no-explicit-any` allowed; `no-floating-promises`, `no-unsafe-argument`, `no-unsafe-member-access`, `no-unsafe-assignment`, `no-unsafe-return`, and `no-unsafe-call` are warnings; `unbound-method` is off (false-positive on the standard Jest `expect(obj.method).toHaveBeenCalledWith(...)` pattern)
 
 ## REST Conventions
 
 This is a RESTful API. All endpoints must follow standard REST conventions — correct HTTP methods, proper status codes, plural resource nouns, and consistent URL structure. Details are enforced via rules on controller files.
+
+## Vídeos (Upload e Processamento)
+
+Module implementing video upload, background processing, and playback. Source: `src/videos/` (API), `src/worker/` (background processing), `src/storage/` (object storage), `src/queue/` (job queue).
+
+### Fluxo
+
+1. **Initiate upload** — client asks the API to start a multipart upload; the API pre-registers a `draft` video row and returns presigned S3/MinIO part URLs.
+2. **Upload parts** — the client `PUT`s each part directly to the presigned URLs (does not go through the API).
+3. **Complete upload** — client notifies the API with the ETags of the uploaded parts; the API completes the S3 multipart upload, marks the video `processing`, and enqueues a background job.
+4. **Background processing** — `VideoProcessor` (BullMQ worker) downloads the original file, extracts metadata via `ffprobe`, generates a thumbnail via `ffmpeg`, uploads the thumbnail, and marks the video `ready` (or `failed` after exhausting retries).
+5. **Playback** — clients fetch metadata via `GET /videos/:id`, then stream/download via a redirect to a presigned GET URL.
+
+### Endpoints (`src/videos/videos.controller.ts`)
+
+| Method & Path | Auth | Purpose |
+|---|---|---|
+| `POST /videos` | required | Pre-register a draft video and initiate a presigned S3 multipart upload |
+| `POST /videos/:id/complete-upload` | required | Complete the multipart upload; enqueues background processing (`200`, not `201` — no resource is created by this call) |
+| `GET /videos/:id` | optional | Video metadata. Public once `ready`; otherwise visible only to the owner (same-shape `404` for "not found" and "not owner" — never leaks existence) |
+| `GET /videos/:id/stream` | optional | `302` redirect to a presigned GET URL for inline playback. Same authorization rule as above |
+| `GET /videos/:id/download` | optional | `302` redirect to a presigned GET URL with attachment disposition. Same authorization rule as above |
+
+Routes are flat (`/videos`, not nested under `/channels/:channelId/videos`) — the owning channel is resolved server-side from the authenticated user, per `docs/decisions/technical-decisions-phase-03-videos.md` (TD-02, TD-05, TD-06, TD-08).
+
+"Optional auth" is implemented via the `@OptionalAuth()` decorator (`src/auth/decorators/optional-auth.decorator.ts`) plus a branch in the global `JwtAuthGuard`: the token is parsed and attached when present and valid, but the request is never rejected for a missing or invalid token on these routes.
+
+### Entity (`src/videos/entities/video.entity.ts`)
+
+`Video` (table `videos`) — `status` enum: `draft → processing → ready | failed`. Key fields: `channel_id` (FK), `original_key`/`thumbnail_key` (object storage keys), `duration_seconds`, `original_filename`, `mime_type`, `file_size_bytes`, `storage_upload_id` (S3 multipart upload id), `processing_error`.
+
+### Storage (`src/storage/storage.service.ts`)
+
+S3-compatible client (MinIO in dev, via `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`). Single bucket, keys prefixed by video id. Methods: `createMultipartUpload`, `getPresignedPartUrls`, `completeMultipartUpload`, `getPresignedGetUrl`, `putObject`. Config in `src/config/storage.config.ts` (`MINIO_*` env vars — see `.env.example`).
+
+### Queue (`src/queue/`)
+
+BullMQ + Redis. Single queue `VIDEO_PROCESSING_QUEUE` (`src/queue/queue.constants.ts`), registered with `attempts: 3` and exponential backoff (1000ms base) as `defaultJobOptions` — retry is queue-native, not custom retry logic in the processor. Config in `src/config/queue.config.ts` (`REDIS_*` env vars).
+
+### Worker (`src/worker.ts`, `src/worker/`)
+
+Standalone process, bootstrapped separately from the API via `NestFactory.createApplicationContext(WorkerModule)` (`npm run start:worker`). Runs in its own container (`video-worker` service in `compose.yaml`, built from `Dockerfile.worker` — includes the `ffmpeg` CLI, kept out of the API image to avoid bloat). `VideoProcessor` (`src/worker/video.processor.ts`) is the `@Processor(VIDEO_PROCESSING_QUEUE)` consumer; on final-attempt failure (`@OnWorkerEvent('failed')`), it marks the video `failed` and records `processing_error`.
+
+### Limits
+
+`src/videos/videos.constants.ts` — `MAX_FILE_SIZE_BYTES` (10GB), `UPLOAD_PART_SIZE_BYTES` (100MB per multipart part).

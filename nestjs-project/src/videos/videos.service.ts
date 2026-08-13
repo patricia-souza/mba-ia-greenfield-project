@@ -15,7 +15,10 @@ import { VIDEO_PROCESSING_QUEUE } from '../queue/queue.constants';
 import { Video, VideoStatus } from './entities/video.entity';
 import { CreateVideoDto } from './dto/create-video.dto';
 import { CompleteUploadDto } from './dto/complete-upload.dto';
-import { MAX_FILE_SIZE_BYTES, UPLOAD_PART_SIZE_BYTES } from './videos.constants';
+import {
+  MAX_FILE_SIZE_BYTES,
+  UPLOAD_PART_SIZE_BYTES,
+} from './videos.constants';
 
 export interface InitiateUploadResult {
   id: string;

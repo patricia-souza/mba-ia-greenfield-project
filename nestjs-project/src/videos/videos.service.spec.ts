@@ -92,7 +92,9 @@ describe('VideosService (unit)', () => {
     );
     expect(result.status).toBe(VideoStatus.DRAFT);
     expect(result.upload_id).toBe('upload-1');
-    expect(result.parts).toEqual([{ part_number: 1, url: 'http://presigned/1' }]);
+    expect(result.parts).toEqual([
+      { part_number: 1, url: 'http://presigned/1' },
+    ]);
   });
 
   it('should request one presigned part per UPLOAD_PART_SIZE_BYTES chunk', async () => {
@@ -119,7 +121,9 @@ describe('VideosService (unit)', () => {
       });
 
       await expect(
-        service.completeUpload(videoId, userId, { parts: [{ part_number: 1, etag: 'abc' }] }),
+        service.completeUpload(videoId, userId, {
+          parts: [{ part_number: 1, etag: 'abc' }],
+        }),
       ).rejects.toThrow(UploadAlreadyCompletedException);
 
       expect(storageService.completeMultipartUpload).not.toHaveBeenCalled();
@@ -130,7 +134,9 @@ describe('VideosService (unit)', () => {
       (videoRepository.findOneBy as jest.Mock).mockResolvedValue(null);
 
       await expect(
-        service.completeUpload(videoId, userId, { parts: [{ part_number: 1, etag: 'abc' }] }),
+        service.completeUpload(videoId, userId, {
+          parts: [{ part_number: 1, etag: 'abc' }],
+        }),
       ).rejects.toThrow(VideoNotFoundException);
     });
 
@@ -152,7 +158,10 @@ describe('VideosService (unit)', () => {
         [{ part_number: 1, etag: 'abc' }],
       );
       expect(videoRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: VideoStatus.PROCESSING, storage_upload_id: null }),
+        expect.objectContaining({
+          status: VideoStatus.PROCESSING,
+          storage_upload_id: null,
+        }),
       );
       expect(queue.add).toHaveBeenCalledWith('process', { videoId });
       expect(result).toEqual({ id: videoId, status: VideoStatus.PROCESSING });

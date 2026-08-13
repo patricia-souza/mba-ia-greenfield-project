@@ -40,9 +40,8 @@ describe('videos', () => {
     await app.init();
 
     dataSource = moduleFixture.get(DataSource);
-    throttlerStorage = moduleFixture.get<ThrottlerStorageService>(
-      ThrottlerStorage,
-    );
+    throttlerStorage =
+      moduleFixture.get<ThrottlerStorageService>(ThrottlerStorage);
     queue = moduleFixture.get<Queue>(getQueueToken(VIDEO_PROCESSING_QUEUE));
   });
 
@@ -65,7 +64,7 @@ describe('videos', () => {
     let capturedToken = '';
     jest
       .spyOn(mailServiceInstance, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) => {
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
         capturedToken = t;
       });
     await request(app.getHttpServer())
@@ -83,7 +82,9 @@ describe('videos', () => {
   // 1. POST /videos (SI-03.5)
 
   it('initiate-upload-with-valid-body-returns-201', async () => {
-    const { access_token } = await registerConfirmAndLogin('uploader1@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'uploader1@example.com',
+    );
 
     const res = await request(app.getHttpServer())
       .post('/videos')
@@ -110,7 +111,9 @@ describe('videos', () => {
   });
 
   it('initiate-upload-exceeding-size-limit-returns-400', async () => {
-    const { access_token } = await registerConfirmAndLogin('uploader2@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'uploader2@example.com',
+    );
 
     const res = await request(app.getHttpServer())
       .post('/videos')
@@ -137,7 +140,9 @@ describe('videos', () => {
   });
 
   it('initiate-upload-with-invalid-body-returns-400', async () => {
-    const { access_token } = await registerConfirmAndLogin('uploader3@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'uploader3@example.com',
+    );
 
     await request(app.getHttpServer())
       .post('/videos')
@@ -170,7 +175,9 @@ describe('videos', () => {
   }
 
   it('complete-upload-with-valid-parts-returns-200', async () => {
-    const { access_token } = await registerConfirmAndLogin('completer1@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'completer1@example.com',
+    );
     const { id, etag } = await initiateAndUploadPart(access_token);
 
     const res = await request(app.getHttpServer())
@@ -183,7 +190,9 @@ describe('videos', () => {
   });
 
   it('complete-upload-already-completed-returns-409', async () => {
-    const { access_token } = await registerConfirmAndLogin('completer2@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'completer2@example.com',
+    );
     const { id, etag } = await initiateAndUploadPart(access_token);
 
     await request(app.getHttpServer())
@@ -216,7 +225,9 @@ describe('videos', () => {
   });
 
   it('complete-upload-enqueues-processing-job', async () => {
-    const { access_token } = await registerConfirmAndLogin('completer4@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'completer4@example.com',
+    );
     const { id, etag } = await initiateAndUploadPart(access_token);
 
     await request(app.getHttpServer())
@@ -296,7 +307,9 @@ describe('videos', () => {
   });
 
   it('get-non-ready-video-as-owner-returns-200', async () => {
-    const { access_token } = await registerConfirmAndLogin('viewer3@example.com');
+    const { access_token } = await registerConfirmAndLogin(
+      'viewer3@example.com',
+    );
     const channelId = await getChannelIdByEmail('viewer3@example.com');
     const videoId = await seedVideo(channelId, VideoStatus.PROCESSING);
 
